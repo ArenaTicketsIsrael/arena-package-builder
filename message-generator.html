@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>בניית חבילות - Arena Tickets</title>
+<style>
+body { font-family: Arial, sans-serif; max-width:900px; margin:16px auto; padding:16px; background:#f9f9f9; border-radius:14px; box-shadow:0 4px 10px rgba(0,0,0,0.08); }
+.header { display:flex; align-items:center; justify-content:center; gap:12px; margin-bottom:20px; }
+.header img { height:50px; }
+h2,h3 { text-align:center; margin:14px 0; }
+label { font-weight:bold; margin-top:8px; display:block; }
+input,select,textarea { padding:8px; border-radius:6px; border:1px solid #ccc; margin-bottom:10px; width:100%; box-sizing:border-box; font-size:14px; }
+.flex-row { display:flex; flex-wrap:wrap; gap:10px; align-items:center; }
+.flex-row > * { flex:1; min-width:140px; }
+button { padding:10px 12px; margin:6px 4px 12px; border:none; border-radius:10px; cursor:pointer; background:#4CAF50; color:#fff; font-size:14px; }
+button:hover { background:#45a049; }
+.btn-secondary { background:#2196F3; }
+.btn-secondary:hover { background:#1976D2; }
+.btn-danger { background:#f44336; }
+.btn-danger:hover { background:#d32f2f; }
+.tl_block { border:1px solid #ddd; padding:12px; border-radius:12px; margin-bottom:12px; background:#fff; position:relative; }
+.tl_block button.delete-block { position:absolute; top:10px; left:10px; background:#f44336; color:#fff; padding:4px 8px; cursor:pointer; }
+@media(max-width:520px){ .flex-row{ flex-direction:column; } .tl_block button.delete-block{ position:static; margin-top:6px; align-self:flex-start; } .flex-row > *{ min-width:100%; } .header{ flex-direction:column; } }
+</style>
+</head>
+<body>
+
+<!-- כותרת עליונה עם לוגו -->
+<div class="header">
+  <img src="https://i0.wp.com/arenatickets.co.il/wp-content/uploads/2022/05/cropped-cropped-cropped-FOVICON-2.png?fit=256%2C140&ssl=1" alt="Arena Tickets Logo">
+  <h1>בניית חבילות - Arena Tickets</h1>
+</div>
+
+<h2>✈️ טיסות</h2>
+
+<h3>טיסת הלוך</h3>
+<div class="tl_block flex-row" id="outboundBlock">
+  <div><label>מוצא</label><input type="text" id="departureFrom" value="תל אביב"></div>
+  <div><label>יעד</label><input type="text" id="arrivalTo"></div>
+  <div><label>תאריך המראה</label><input type="date" id="departureDate"></div>
+  <div><label>שעת המראה</label><input type="time" id="departureTime"></div>
+  <div><label>חברת תעופה</label><input type="text" id="departureAirline"></div>
+</div>
+
+<button class="btn-secondary" id="addStopBtn">➕ הוסף טיסת ביניים</button>
+<div id="stopFlights"></div>
+
+<h3>טיסת חזור</h3>
+<div class="tl_block flex-row" id="returnBlock">
+  <div><label>מוצא</label><input type="text" id="returnFrom"></div>
+  <div><label>יעד</label><input type="text" id="returnTo"></div>
+  <div><label>תאריך המראה</label><input type="date" id="returnDate"></div>
+  <div><label>שעת המראה</label><input type="time" id="returnTime"></div>
+  <div><label>חברת תעופה</label><input type="text" id="returnAirline"></div>
+</div>
+
+<h3>כבודה</h3>
+<div class="tl_block flex-row">
+  <div><label>מס' טרולי</label><select id="trolleys"><option value="0">0</option><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option></select></div>
+  <div><label>מס' מזוודות</label><select id="bags"><option value="0">0</option><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option></select></div>
+</div>
+
+<h2>🏨 מלונות</h2>
+<button class="btn-secondary" id="addHotelBtn">➕ הוסף מלון</button>
+<div id="hotels"></div>
+
+<h2>🎫 כרטיסים לאירוע/משחק</h2>
+<button class="btn-secondary" id="addTicketBtn">➕ הוסף אירוע</button>
+<div id="tickets"></div>
+
+<h2>⭐ בקשות מיוחדות</h2>
+<textarea id="specialRequests" rows="5" placeholder="כתבו כאן בקשות מיוחדות..."></textarea>
+
+<div>
+  <button id="generateBtn">צור הודעה</button>
+  <button class="btn-danger" id="clearBtn">נקה הכל</button>
+  <button class="btn-secondary" id="copyBtn">העתק הודעה</button>
+</div>
+
+<label>הודעה מוכנה:</label>
+<textarea id="message" rows="30" readonly></textarea>
+
+<script>
+// הקוד של הפונקציות נשאר זהה לגרסה הקודמת
+const today=new Date().toISOString().split("T")[0];
+function $(id){return document.getElementById(id);}
+function val(id){return $(id)?.value||"";}
+function formatDate(dateStr){if(!dateStr) return""; const d=new Date(dateStr); const dd=String(d.getDate()).padStart(2,'0'); const mm=String(d.getMonth()+1).padStart(2,'0'); const yy=String(d.getFullYear()).slice(-2); return `${dd}/${mm}/${yy}`;}
+$("departureDate").setAttribute("min",today);
+$("returnDate").setAttribute("min",today);
+$("arrivalTo").addEventListener("input",()=>{if(val("returnFrom")==="")$("returnFrom").value=val("arrivalTo"); if(val("returnTo")==="")$("returnTo").value=val("departureFrom");});
+
+function addStop(){
+  const wrap=document.createElement("div"); wrap.className="tl_block flex-row";
+  const defaultFrom=val("arrivalTo")||"";
+  wrap.innerHTML=`
+    <div><label>מוצא</label><input type="text" class="stopFrom" value="${defaultFrom}"></div>
+    <div><label>יעד</label><input type="text" class="stopTo"></div>
+    <div><label>תאריך המראה</label><input type="date" class="stopDate" min="${today}"></div>
+    <div><label>שעת המראה</label><input type="time" class="stopTime"></div>
+    <div><label>חברת תעופה</label><input type="text" class="stopAirline"></div>
+    <button class="delete-block" type="button">❌ מחק</button>`;
+  $("stopFlights").appendChild(wrap);
+  wrap.querySelector(".delete-block").addEventListener("click",()=>wrap.remove());
+}
+
+function addHotel(){
+  const wrap=document.createElement("div"); wrap.className="tl_block flex-row";
+  wrap.innerHTML=`
+    <div><label>שם המלון</label><input type="text" class="hotelName"></div>
+    <div><label>תאריך צ'ק אין</label><input type="date" class="hotelCheckIn" min="${today}"></div>
+    <div><label>תאריך צ'ק אאוט</label><input type="date" class="hotelCheckOut" min="${today}"></div>
+    <div><label>בסיס אירוח</label>
+      <select class="hotelBoard">
+        <option value="לינה וארוחת בוקר">לינה וארוחת בוקר</option>
+        <option value="חצי פנסיון">חצי פנסיון</option>
+        <option value="פנסיון מלא">פנסיון מלא</option>
+        <option value="ללא ארוחות">ללא ארוחות</option>
+        <option value="הכל כלול">הכל כלול</option>
+      </select>
+    </div>
+    <div><label>מספר כוכבים</label>
+      <select class="hotelStars">
+        <option value="★">★</option>
+        <option value="★★">★★</option>
+        <option value="★★★">★★★</option>
+        <option value="★★★★">★★★★</option>
+        <option value="★★★★★">★★★★★</option>
+      </select>
+    </div>
+    <div><label>מספר חדרים</label><input type="number" class="hotelRooms" min="1" value="1"></div>
+    <button class="delete-block" type="button">❌ מחק</button>`;
+  $("hotels").appendChild(wrap);
+  const inInput=wrap.querySelector(".hotelCheckIn");
+  const outInput=wrap.querySelector(".hotelCheckOut");
+  inInput.addEventListener("change",()=>{ outInput.min=inInput.value||today; if(outInput.value<outInput.min) outInput.value=outInput.min; });
+  wrap.querySelector(".delete-block").addEventListener("click",()=>wrap.remove());
+}
+
+function addTicket(){
+  const wrap=document.createElement("div"); wrap.className="tl_block flex-row";
+  wrap.innerHTML=`
+    <div><label>שם האירוע</label><input type="text" class="ticketName"></div>
+    <div><label>תאריך האירוע</label><input type="date" class="ticketDate" min="${today}"></div>
+    <div><label>כמות כרטיסים</label><input type="number" class="ticketQty" min="1" value="1"></div>
+    <div><label>סדר הושבה</label><input type="text" class="ticketSeating"></div>
+    <div><label>קטגוריה</label><input type="text" class="ticketCategory"></div>
+    <button class="delete-block" type="button">❌ מחק</button>`;
+  $("tickets").appendChild(wrap);
+  wrap.querySelector(".delete-block").addEventListener("click",()=>wrap.remove());
+}
+
+function generateMessage(){
+  let msg="";
+  msg+=`✈️ טיסת הלוך: ${val("departureFrom")} → ${val("arrivalTo")}\n`;
+  msg+=`תאריך: ${formatDate(val("departureDate"))}, שעה: ${val("departureTime")}\n`;
+  msg+=`חברת תעופה: ${val("departureAirline")}\n\n`;
+
+  document.querySelectorAll("#stopFlights .tl_block").forEach((node,i)=>{
+    msg+=`✈️ טיסת ביניים ${i+1}: ${node.querySelector(".stopFrom")?.value||""} → ${node.querySelector(".stopTo")?.value||""}\n`;
+    msg+=`תאריך: ${formatDate(node.querySelector(".stopDate")?.value||"")}, שעה: ${node.querySelector(".stopTime")?.value||""}\n`;
+    msg+=`חברת תעופה: ${node.querySelector(".stopAirline")?.value||""}\n\n`;
+  });
+
+  msg+=`✈️ טיסת חזור: ${val("returnFrom")||val("arrivalTo")} → ${val("returnTo")||val("departureFrom")}\n`;
+  msg+=`תאריך: ${formatDate(val("returnDate"))}, שעה: ${val("returnTime")}\n`;
+  msg+=`חברת תעופה: ${val("returnAirline")}\n\n`;
+
+  msg+=`🧳 כבודה: טרולי ${val("trolleys")}, מזוודות ${val("bags")}\n\n`;
+
+  document.querySelectorAll("#hotels .tl_block").forEach((node,i)=>{
+    msg+=`🏨 מלון ${i+1}: ${node.querySelector(".hotelName")?.value||""}\n`;
+    msg+=`צ'ק אין: ${formatDate(node.querySelector(".hotelCheckIn")?.value||"")}, צ'ק אאוט: ${formatDate(node.querySelector(".hotelCheckOut")?.value||"")}\n`;
+    msg+=`בסיס אירוח: ${node.querySelector(".hotelBoard")?.value||""}, כוכבים: ${node.querySelector(".hotelStars")?.value||""}, חדרים: ${node.querySelector(".hotelRooms")?.value||""}\n\n`;
+  });
+
+  document.querySelectorAll("#tickets .tl_block").forEach((node,i)=>{
+    msg+=`🎫 אירוע ${i+1}: ${node.querySelector(".ticketName")?.value||""}\n`;
+    msg+=`תאריך: ${formatDate(node.querySelector(".ticketDate")?.value||"")}, כמות כרטיסים: ${node.querySelector(".ticketQty")?.value||""}\n`;
+    msg+=`סדר הושבה: ${node.querySelector(".ticketSeating")?.value||""}, קטגוריה: ${node.querySelector(".ticketCategory")?.value||""}\n\n`;
+  });
+
+  const special=val("specialRequests").trim();
+  if(special) msg+=`⭐ בקשות מיוחדות:\n${special}\n`;
+
+  $("message").value=msg;
+}
+
+$("addStopBtn").addEventListener("click", addStop);
+$("addHotelBtn").addEventListener("click", addHotel);
+$("addTicketBtn").addEventListener("click", addTicket);
+$("generateBtn").addEventListener("click", generateMessage);
+$("clearBtn").addEventListener("click",()=>location.reload());
+$("copyBtn").addEventListener("click",()=>{ navigator.clipboard.writeText($("message").value).then(()=>alert("הודעה הועתקה!")); });
+</script>
+</body>
+</html>
